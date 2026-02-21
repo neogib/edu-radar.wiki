@@ -1,6 +1,8 @@
+[![en](https://img.shields.io/badge/lang-en-red.svg)](Home)
+[![pl](https://img.shields.io/badge/lang-pl-white.svg)](Home-PL)
+
 # EduRadar Wiki
 
-🇬🇧 English | 🇵🇱 [Polski](Home-PL)
 EduRadar helps parents and students compare schools in Poland using official public datasets, rankings, and an interactive map.
 
 ## Core MVP

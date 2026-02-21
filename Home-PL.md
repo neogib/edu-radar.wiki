@@ -1,6 +1,7 @@
-# EduRadar Wiki
+[![en](https://img.shields.io/badge/lang-en-red.svg)](Home)
+[![pl](https://img.shields.io/badge/lang-pl-white.svg)](Home-PL)
 
-🇬🇧 [English](Home) | 🇵🇱 Polski
+# EduRadar Wiki
 
 EduRadar pomaga rodzicom i uczniom porównywać szkoły w Polsce, korzystając z oficjalnych publicznych zbiorów danych, rankingów oraz interaktywnej mapy.
 
