@@ -1,25 +1,39 @@
-### Welcome to our project wiki!
+# EduRadar Wiki
 
-## CORE functionality of the app - MVP
+EduRadar helps parents and students compare schools in Poland using official public datasets, rankings, and an interactive map.
 
-### 🎯 Primary Goal
+## Core MVP
 
-To rank schools numerically (0️⃣-💯)) based on standardized exam performance and visualize their rankings on a map using a color-coded system.
+### Primary Goal
 
-### 📋 Main Functionality
+Rank schools on a normalized `0-100` scale (based on exam performance) and present the results through:
 
-🧮 School Scoring System
+- a map view with color-coded score markers and clustering,
+- a ranking view with filtering, sorting, and search.
 
-- Calculate school scores (📉 0 → 📈 100) via a weighted formula applied to exam results.
-- Normalize outcomes using statistical scaling to ensure the 0-100 range.
-- Store schools information and scores in a PostgreSQL database 🗄️.
+### Implemented Functionality
 
-🗺️ Interactive Map Visualization
+- Data ingestion from public sources (`OKE`, `SIO`) and yearly exam files.
+- Ranking types supported in backend/frontend:
+  - `E8` (egzamin ósmoklasisty),
+  - `EM_LO` (liceum),
+  - `EM_TECH` (technikum).
+- Ranking scopes:
+  - `KRAJ`,
+  - `WOJEWÓDZTWO`,
+  - `POWIAT`.
+- Ranking filters:
+  - year,
+  - ranking type,
+  - direction (best/worst),
+  - school status (publiczna/niepubliczna),
+  - search by school name.
+- Map filters:
+  - school type, status, category, vocational training,
+  - score range (`0-100`),
+  - bounding box + text search.
 
-- Plot schools on a dynamic map using 📌 geo-coordinates.
-- Color markers using a gradient scale 🔴 (low score) → 🟡 (medium score) → 🟢 (high score).
+## Related Wiki Pages
 
-#### Take a look at:
-
-- [Backend Architecture](presentation/backend_architecture.pdf)
-- [Database Design](Database-Design)
+- [Database Design](database_design/Database-Design)
+- [Scoring System](database_design/Scoring-System)
