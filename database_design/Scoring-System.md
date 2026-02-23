@@ -1,99 +1,241 @@
-# Scoring System
+# Scoring and Ranking System
 
-In this section, we will explain the scoring system used to calculate the overall score for each school.
-This data is not available in the dataset, so I came up with an original way of calculating the points on a scale from 0 to 100.
+This page describes the **current implementation** from:
 
-## 📌 General Formula
+- `backend/app/data_import/score/scorer.py`
+- `backend/app/data_import/score/ranking_calculator.py`
+- `backend/app/data_import/config/score.py`
 
-For $n$ subjects over $k$ years:
+## 1. Score Calculation (`Scorer`)
 
-1. **Compute Weighted Mediana for Each Subject:**
+### 1.1 Score types and subject weights
+
+The pipeline calculates scores separately for:
+
+- `E8` (exam ósmoklasisty)
+- `EM` (exam maturalny dataset used later for `EM_LO` / `EM_TECH` rankings)
+
+Configured subject weights:
+
+- **E8**
+  - `język polski`: `0.25`
+  - `matematyka`: `0.5`
+  - `język angielski`: `0.25`
+- **EM**
+  - `język polski poziom podstawowy`: `0.25`
+  - `matematyka poziom podstawowy`: `0.5`
+  - `język angielski poziom podstawowy`: `0.25`
+
+Weights sum to `1.0`.
+
+### 1.2 Eligibility rules (important)
+
+A school is scored only if all of the following are true:
+
+1. It has results in the **latest available year** for the given score type table (`WynikE8` or `WynikEM`).
+2. For every required subject, it has at least one row and the **max subject year equals latest year**.
+3. Final aggregated score is not exactly `0.0`.
+
+If any required subject fails rule 2, the school is skipped for that score type.
+
+### 1.3 Per-row value used in formula
+
+For each yearly result row:
+
+- If `mediana` exists, use `mediana`.
+- Otherwise use mean with penalty:
+  - `wynik_sredni` for `WynikE8`, or
+  - `sredni_wynik` for `WynikEM`,
+  - multiplied by `MEAN_PENALTY = 0.7`.
+
+So missing median is penalized by 30%.
+
+### 1.4 Time decay and weighted subject score
+
+For one subject, score is a weighted average across years:
 
 ```math
-\text{Med}_i = \frac{\sum_{j=1}^{k} (\text{mediana}_{i,j} \times n_{i,j})}{\sum_{j=1}^{k} n_{i,j}}
+S_{subject} = \frac{\sum_{y} (v_y \cdot n_y \cdot d_y)}{\sum_{y} (n_y \cdot d_y)}
 ```
 
-Where:
+where:
 
-- $\text{mediana}_{i,j}$ is the mediana for subject $i$ in year $j$.
-- $n_{i,j}$ is the number of examinees for subject $i$ in year $j$.
+- `v_y` = value chosen in 1.3 (median, or penalized mean),
+- `n_y` = `liczba_zdajacych`,
+- `d_y = DECAY_FACTOR^(Y_max - y)`, with `DECAY_FACTOR = 0.7`,
+- `Y_max` = latest year for this score type.
 
-2. **Calculate Overall Score:**
+Decay examples:
 
-$$
-P = \sum_{i=1}^{n} w_i \times \text{Med}_i
-$$
+- latest year: `1.0`
+- latest-1: `0.7`
+- latest-2: `0.49`
+- latest-3: `0.343`
 
-Where:
+### 1.5 Final school score
 
-- $w_i$ is the weight assigned to subject $i$, with $\sum w_i = 1$.
+After computing each subject score:
 
-This approach ensures that each subject's contribution to the overall score reflects both its assigned importance and the distribution of examinees over the years.
+```math
+Score_{school} = \sum_{subject} (w_{subject} \cdot S_{subject})
+```
 
-This way even when we don't have data about all subjects or years, we can still calculate a meaningful score for each school.
+The value is saved to `Szkola.wynik`.
 
-In addition, high scores from one year with a small number of examinees will not affect the final result so much.
+Because inputs are exam percentages (0-100), weighted averages remain in 0-100.
 
-I have chosen the median rather than the average score on the grounds that the median is more robust to extreme results (especially in subjects with large spreads) and better “represents” the typical performance of a school when the number of examinees is small or when the spread of results is large.
+## 2. Worked Example (E8)
 
-## 🧮 Step-by-Step Calculation
+Assume latest E8 year is `2025`.
 
-### 1. **Gather Data**
+### 2.1 Raw input for one school
 
-For each subject over the past years, collect:
+| Year | Polski (mediana, n) | Matematyka (mediana/mean, n) | Angielski (mediana, n) |
+| ---- | ------------------- | ----------------------------- | ---------------------- |
+| 2025 | 61, 80              | 68, 80                        | 72, 80                 |
+| 2024 | 60, 75              | 66, 75                        | 70, 75                 |
+| 2023 | 58, 70              | mean=62, 70                   | 69, 70                 |
 
-- **Mediana** (median score) for each year.
-- **Number of examinees** for each year.
+For 2023 mathematics there is no median, so:
 
-For example:
+- penalized value = `62 * 0.7 = 43.4`
 
-| Year | Maths: median (%) / n | Polish: median (%) / n | English: median (%) / n |
-| ---- | --------------------- | ---------------------- | ----------------------- |
-| 2021 | 60 / 50               | 58 / 50                | 55 / 50                 |
-| 2022 | 62 / 55               | 61 / 55                | 57 / 55                 |
-| 2023 | 65 / 60               | 63 / 60                | 60 / 60                 |
-| 2024 | 63 / 52               | 59 / 52                | 58 / 52                 |
+### 2.2 Subject calculations
 
-Subject weights:
+Common yearly multipliers (`n * decay`):
 
-- Maths: 0.4
-- Polish: 0.3
-- English: 0.3
+- 2025: `80 * 1.0 = 80`
+- 2024: `75 * 0.7 = 52.5`
+- 2023: `70 * 0.49 = 34.3`
 
-### 2. **Calculate Weighted Mediana for Each Subject**
+Polish:
 
-For each subject, compute the weighted average of the mediana over the four years, using the number of examinees as weights.
+```text
+numerator = 61*80 + 60*52.5 + 58*34.3 = 10019.4
+denominator = 80 + 52.5 + 34.3 = 166.8
+S_polish = 10019.4 / 166.8 = 60.07
+```
 
-**Maths:**
+Mathematics:
 
-$$
-\text{Med}_m = \frac{(60 \times 50) + (62 \times 55) + (65 \times 60) + (63 \times 52)}{50 + 55 + 60 + 52} = \frac{13,586}{217} \approx 62.6\%
-$$
+```text
+numerator = 68*80 + 66*52.5 + 43.4*34.3 = 10393.62
+denominator = 166.8
+S_math = 10393.62 / 166.8 = 62.31
+```
 
-**Polish:**
+English:
 
-$$
-\text{Med}_p = \frac{(58 \times 50) + (61 \times 55) + (63 \times 60) + (59 \times 52)}{50 + 55 + 60 + 52} = \frac{13,103}{217} \approx 60.4\%
-$$
+```text
+numerator = 72*80 + 70*52.5 + 69*34.3 = 11801.7
+denominator = 166.8
+S_english = 11801.7 / 166.8 = 70.75
+```
 
-**English:**
+### 2.3 Final E8 score
 
-$$
-\text{Med}_e = \frac{(55 \times 50) + (57 \times 55) + (60 \times 60) + (58 \times 52)}{50 + 55 + 60 + 52} = \frac{12,501}{217} \approx 57.6\%
-$$
+Weights: Polish `0.25`, Math `0.5`, English `0.25`.
 
-### 3. **Compute Overall Weighted Score**
+```text
+Score = 0.25*60.07 + 0.5*62.31 + 0.25*70.75
+      = 63.86
+```
 
-Now, apply the subject weights to the respective weighted mediana:
+Final stored score: **63.86**.
 
-$$
-\begin{align*}
-P &= (0.4 \times 62.6) + (0.3 \times 60.4) + (0.3 \times 57.6) \\
-  &= 25.04 + 18.12 + 17.28 \\
-  &= 60.44\%
-\end{align*}
-$$
+## 3. Exclusion Example
 
-**Final Score:** Approximately **60.44 points** on a 0–100 scale.
+If a school has Polish and Math in 2025 but English only up to 2024, then for English:
 
----
+- `max_year != most_recent_year`
+- subject score is `None`
+- whole school is skipped for that score type.
+
+This prevents ranking schools with incomplete current-year subject coverage.
+
+## 4. Ranking Calculation (`RankingCalculator`)
+
+### 4.1 Which schools are ranked
+
+The ranking job uses latest years separately:
+
+- latest year in `WynikE8` -> ranking type `E8`
+- latest year in `WynikEM` -> ranking types `EM_TECH` and `EM_LO`
+
+Only schools with:
+
+- exam row in that latest year, and
+- `Szkola.wynik IS NOT NULL`
+
+are included.
+
+### 4.2 EM split into `EM_TECH` vs `EM_LO`
+
+School type (`TypSzkoly.nazwa`) is normalized (diacritics removed + casefold) and classified:
+
+- contains `technikum` -> `EM_TECH`
+- contains `branżowa ... II stopnia` (`ii` or `2`) -> excluded
+- everything else -> `EM_LO`
+
+### 4.3 Position and tie-breaking
+
+Within each ranking group, schools are sorted by:
+
+1. `score` descending
+2. `school_id` ascending (deterministic tie-breaker)
+
+Positions are assigned from 1.
+
+The calculator stores ranking metrics for:
+
+- country (`kraj`)
+- voivodeship (`województwo`)
+- county (`powiat`)
+
+For each scope it saves:
+
+- `miejsce_*`
+- `liczba_szkol_*`
+- `percentyl_*`
+
+### 4.4 Percentile formula used in code
+
+```math
+percentyl = \frac{position}{population\_size} \cdot 100
+```
+
+Interpretation in this implementation:
+
+- lower value = better place,
+- best school in group of 100 gets `1.0`,
+- last school gets `100.0`.
+
+### 4.5 Ranking example
+
+Suppose in one county we have 5 schools after filtering:
+
+| School ID | Score |
+| --------- | ----- |
+| 10        | 90.0  |
+| 7         | 90.0  |
+| 20        | 84.0  |
+| 4         | 77.0  |
+| 30        | 60.0  |
+
+Sorted (`score desc`, `id asc`):
+
+1. ID 7
+2. ID 10
+3. ID 20
+4. ID 4
+5. ID 30
+
+Percentiles in this county:
+
+- ID 7: `1/5 * 100 = 20`
+- ID 10: `2/5 * 100 = 40`
+- ID 20: `3/5 * 100 = 60`
+- ID 4: `4/5 * 100 = 80`
+- ID 30: `5/5 * 100 = 100`
+
+The same school simultaneously gets separate values for `kraj`, `województwo`, and `powiat`.
