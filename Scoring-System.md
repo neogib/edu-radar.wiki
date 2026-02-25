@@ -1,10 +1,6 @@
 # Scoring and Ranking System
 
-This page describes the **current implementation** from:
-
-- `backend/app/data_import/score/scorer.py`
-- `backend/app/data_import/score/ranking_calculator.py`
-- `backend/app/data_import/config/score.py`
+This page describes the **current implementation** for calculating school scores and rankings based on exam results.
 
 ## 1. Score Calculation (`Scorer`)
 
@@ -26,31 +22,14 @@ Configured subject weights:
   - `matematyka poziom podstawowy`: `0.5`
   - `język angielski poziom podstawowy`: `0.25`
 
-Weights sum to `1.0`.
-
-### 1.2 Eligibility rules (important)
-
-A school is scored only if all of the following are true:
-
-1. It has results in the **latest available year** for the given score type table (`WynikE8` or `WynikEM`).
-2. For every required subject, it has at least one row and the **max subject year equals latest year**.
-3. Final aggregated score is not exactly `0.0`.
-
-If any required subject fails rule 2, the school is skipped for that score type.
-
-### 1.3 Per-row value used in formula
+### 1.2 Per-row value used in formula
 
 For each yearly result row:
 
-- If `mediana` exists, use `mediana`.
-- Otherwise use mean with penalty:
-  - `wynik_sredni` for `WynikE8`, or
-  - `sredni_wynik` for `WynikEM`,
-  - multiplied by `MEAN_PENALTY = 0.7`.
+- If `mediana` (median better reflects "typical" value) exists, use `mediana` (essentially, for these 3 subjects taken into account when calculating scores, median is available in most cases).
+- Otherwise use mean with penalty 0.7. So missing median is penalized by 30%.
 
-So missing median is penalized by 30%.
-
-### 1.4 Time decay and weighted subject score
+### 1.3 Time decay and weighted subject score
 
 For one subject, score is a weighted average across years:
 
@@ -60,7 +39,7 @@ S_{subject} = \frac{\sum_{y} (v_y \cdot n_y \cdot d_y)}{\sum_{y} (n_y \cdot d_y)
 
 where:
 
-- `v_y` = value chosen in 1.3 (median, or penalized mean),
+- `v_y` = value chosen in 1.2 (median, or penalized mean),
 - `n_y` = `liczba_zdajacych`,
 - `d_y = DECAY_FACTOR^(Y_max - y)`, with `DECAY_FACTOR = 0.7`,
 - `Y_max` = latest year for this score type.
@@ -68,11 +47,10 @@ where:
 Decay examples:
 
 - latest year: `1.0`
-- latest-1: `0.7`
-- latest-2: `0.49`
-- latest-3: `0.343`
+- latest-2: `0.7`
+- latest-3: `0.49`
 
-### 1.5 Final school score
+### 1.4 Final school score
 
 After computing each subject score:
 
@@ -84,17 +62,17 @@ The value is saved to `Szkola.wynik`.
 
 Because inputs are exam percentages (0-100), weighted averages remain in 0-100.
 
-## 2. Worked Example (E8)
+## 2. Pracitcal Example (E8)
 
 Assume latest E8 year is `2025`.
 
 ### 2.1 Raw input for one school
 
 | Year | Polski (mediana, n) | Matematyka (mediana/mean, n) | Angielski (mediana, n) |
-| ---- | ------------------- | ----------------------------- | ---------------------- |
-| 2025 | 61, 80              | 68, 80                        | 72, 80                 |
-| 2024 | 60, 75              | 66, 75                        | 70, 75                 |
-| 2023 | 58, 70              | mean=62, 70                   | 69, 70                 |
+| ---- | ------------------- | ---------------------------- | ---------------------- |
+| 2025 | 61, 80              | 68, 80                       | 72, 80                 |
+| 2024 | 60, 75              | 66, 75                       | 70, 75                 |
+| 2023 | 58, 70              | mean=62, 70                  | 69, 70                 |
 
 For 2023 mathematics there is no median, so:
 
@@ -153,7 +131,7 @@ If a school has Polish and Math in 2025 but English only up to 2024, then for En
 
 This prevents ranking schools with incomplete current-year subject coverage.
 
-## 4. Ranking Calculation (`RankingCalculator`)
+## 4. Ranking Calculation
 
 ### 4.1 Which schools are ranked
 
@@ -169,15 +147,7 @@ Only schools with:
 
 are included.
 
-### 4.2 EM split into `EM_TECH` vs `EM_LO`
-
-School type (`TypSzkoly.nazwa`) is normalized (diacritics removed + casefold) and classified:
-
-- contains `technikum` -> `EM_TECH`
-- contains `branżowa ... II stopnia` (`ii` or `2`) -> excluded
-- everything else -> `EM_LO`
-
-### 4.3 Position and tie-breaking
+### 4.2 Position and tie-breaking
 
 Within each ranking group, schools are sorted by:
 
@@ -192,23 +162,13 @@ The calculator stores ranking metrics for:
 - voivodeship (`województwo`)
 - county (`powiat`)
 
-For each scope it saves:
-
-- `miejsce_*`
-- `liczba_szkol_*`
-- `percentyl_*`
-
 ### 4.4 Percentile formula used in code
 
 ```math
 percentyl = \frac{position}{population\_size} \cdot 100
 ```
 
-Interpretation in this implementation:
-
-- lower value = better place,
-- best school in group of 100 gets `1.0`,
-- last school gets `100.0`.
+Lower value means better rank.
 
 ### 4.5 Ranking example
 
@@ -217,7 +177,7 @@ Suppose in one county we have 5 schools after filtering:
 | School ID | Score |
 | --------- | ----- |
 | 10        | 90.0  |
-| 7         | 90.0  |
+| 7         | 91.0  |
 | 20        | 84.0  |
 | 4         | 77.0  |
 | 30        | 60.0  |
@@ -237,5 +197,3 @@ Percentiles in this county:
 - ID 20: `3/5 * 100 = 60`
 - ID 4: `4/5 * 100 = 80`
 - ID 30: `5/5 * 100 = 100`
-
-The same school simultaneously gets separate values for `kraj`, `województwo`, and `powiat`.

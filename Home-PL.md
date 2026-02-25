@@ -39,4 +39,4 @@ Ocenianie szkół w znormalizowanej skali `0-100` (na podstawie wyników egzamin
 ## Powiązane strony Wiki
 
 - [Projekt bazy danych](database_design/Database-Design)
-- [System oceniania](database_design/Scoring-System)
+- [System oceniania](Scoring-System)
