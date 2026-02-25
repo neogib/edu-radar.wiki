@@ -162,7 +162,7 @@ The calculator stores ranking metrics for:
 - voivodeship (`województwo`)
 - county (`powiat`)
 
-### 4.4 Percentile formula used in code
+### 4.3 Percentile formula used in code
 
 ```math
 percentyl = \frac{position}{population\_size} \cdot 100
@@ -170,7 +170,7 @@ percentyl = \frac{position}{population\_size} \cdot 100
 
 Lower value means better rank.
 
-### 4.5 Ranking example
+### 4.4 Ranking example
 
 Suppose in one county we have 5 schools after filtering:
 
