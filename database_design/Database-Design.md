@@ -2,15 +2,10 @@
 
 ## Overview
 
-This document describes the database design implementation for our project, created using [dbdiagram.io](https://dbdiagram.io/home). The design follows database normalization principles to ensure data integrity and optimize storage.
+This document describes the database design implementation for our project. The design follows database normalization principles to ensure data integrity and optimize storage.
 
 ![Database Diagram](database_design/diagram.png)
 _Visual representation of our database structure_
-
-## Access the Design
-
-**Live Database**:
-Hosted on [DB diagram](https://dbdiagram.io/d/school_location-680bfeae1ca52373f56945e4) with more details.
 
 ## Design Implementation
 
