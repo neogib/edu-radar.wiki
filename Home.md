@@ -38,5 +38,5 @@ Rank schools on a normalized `0-100` scale (based on exam performance) and prese
 
 ## Related Wiki Pages
 
-- [Database Design](database_design/Database-Design)
+- [Database Design](Database-Design)
 - [Scoring System](Scoring-System)
