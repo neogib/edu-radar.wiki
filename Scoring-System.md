@@ -1,3 +1,6 @@
+[![en](https://img.shields.io/badge/lang-en-red.svg)](Scoring-System)
+[![pl](https://img.shields.io/badge/lang-pl-white.svg)](Scoring-System-PL)
+
 # Scoring and Ranking System
 
 This page describes the **current implementation** for calculating school scores and rankings based on exam results.
